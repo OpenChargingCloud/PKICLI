@@ -316,6 +316,21 @@ of a station's `SignCertificateRequest` of OCPP 2.0.1 for its
 of OpenChargingCloud does, signed in with an API key of the `registrar` role.
 
 
+### Running it under systemd
+
+On Linux the PKI runs as a systemd service, as every node of
+[WWCP_Node](libs/WWCP_Node/README.md#running-under-systemd) does: no prompt at
+the console, the command line over SSH alone, `systemctl reload` to read its
+certificates and connections again, and its ports held by systemd where a
+`.socket` unit is wanted. [`deploy/pkicli.service`](deploy/pkicli.service) is
+the unit as `--systemd-unit` writes it without any other switch.
+
+**[Running the PKI under systemd](docs/Running-under-systemd.md)** installs
+it step by step: publishing, your SSH key at the first start, the unit, where
+its files - and the keys of its CAs - are, reloading and logrotate, HTTPS with
+certbot's certificate, socket activation, and updating.
+
+
 ### The web interface
 
 | | |
