@@ -21,6 +21,7 @@ Description=OpenChargingCloud PKICLI: the ports of the PKI
 [Socket]
 ListenStream=127.0.0.1:2360
 ListenStream=127.0.0.1:22360
+ListenStream=2364
 
 [Install]
 WantedBy=sockets.target

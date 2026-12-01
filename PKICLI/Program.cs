@@ -37,7 +37,8 @@ namespace cloud.charging.open.PKI
     /// start, what goes into the certificate store, the banner and the prompt.
     /// A PKI adds no switch and no line of its own to any of them - its
     /// certificates live beside the configuration file - so what is left here
-    /// is which program this is, and the PKI it makes.
+    /// is which program this is, the PKI it makes, and the port of the
+    /// registration authorities in the .socket unit --systemd-socket writes.
     /// </remarks>
     public class Program
     {
@@ -74,7 +75,13 @@ namespace cloud.charging.open.PKI
             // Every node's switches; a PKI has none of its own.
             var arguments = NodeArguments.Parse(Arguments);
 
-            if (arguments.Refused(Usage) is Int32 refused)
+            // The registration authorities' port is the configuration file's,
+            // which is not there when the units are written: its default goes
+            // into the .socket unit beside the web interface and SSH. It
+            // listens on every address, --any or not, as the WebSocket server
+            // of the PKI does where the file names no address.
+            if (arguments.Refused(Usage,
+                                  MoreListens: [ $"ListenStream={PKI.DefaultRAServerPort}" ]) is Int32 refused)
                 return refused;
 
             if (arguments.RefuseTheRest(Usage) is Int32 unknown)

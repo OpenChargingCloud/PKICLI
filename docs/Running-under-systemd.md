@@ -224,18 +224,23 @@ systemctl daemon-reload
 systemctl enable --now pkicli.socket pkicli.service
 ```
 
-It has the ports of the command line: the web interface, SSH and the redirect
-to HTTPS. [`deploy/pkicli.socket`](../deploy/pkicli.socket) is the one written
-with no other switch, on the loopback. The port of the registration authorities is in the configuration
-file, which the command line does not know: add it to the `[Socket]` section
-yourself, beside the others,
+It has the ports of the command line - the web interface, SSH and the
+redirect to HTTPS - and `ListenStream=2364`, the port of the registration
+authorities. [`deploy/pkicli.socket`](../deploy/pkicli.socket) is the one
+written with no other switch: the ports of the command line on the loopback,
+2364 on every address.
 
-```
-ListenStream=2364
-```
+That port and its address are the configuration file's, which is not there
+when the unit is written, so the unit has their defaults. Where the
+`webSocketServer` section says otherwise, change the line to match:
 
-with `127.0.0.1:2364` instead where the PKI is not started with `--any`. Each
-socket is taken by the listener of the PKI on the same port; one that no
+- **Another `port`:** that port instead of 2364.
+- **An `address`:** `ListenStream=127.0.0.1:2364`, say. The socket systemd
+  holds is the one the PKI listens on, whatever the file names.
+- **Not `enabled`:** remove the line, or the journal warns at every start of
+  a socket nobody takes, and a connection to it starts the PKI for nothing.
+
+Each socket is taken by the listener of the PKI on the same port; one that no
 listener takes is said as a warning in the journal. Without the `.socket`
 unit, or with it stopped, the PKI binds its ports itself as before.
 
