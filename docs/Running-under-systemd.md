@@ -64,7 +64,7 @@ from the machine afterwards.
 starts the PKI with the rest of the command line, as given here:
 
 ```
-/opt/pkicli/PKICLI --systemd-unit --any --authorize-ssh-key root=/etc/pkicli/you.pub > /etc/systemd/system/pkicli.service
+/opt/pkicli/cloud.charging.open.PKI --systemd-unit --any --authorize-ssh-key root=/etc/pkicli/you.pub > /etc/systemd/system/pkicli.service
 systemctl daemon-reload
 ```
 
@@ -168,7 +168,7 @@ Write the unit with those paths, although they are not there yet - they are
 there while the service runs:
 
 ```
-/opt/pkicli/PKICLI --systemd-unit --any --https-cert /run/credentials/pkicli.service/fullchain.pem --https-key /run/credentials/pkicli.service/privkey.pem --redirect-port 80 --authorize-ssh-key root=/etc/pkicli/you.pub > /etc/systemd/system/pkicli.service
+/opt/pkicli/cloud.charging.open.PKI --systemd-unit --any --https-cert /run/credentials/pkicli.service/fullchain.pem --https-key /run/credentials/pkicli.service/privkey.pem --redirect-port 80 --authorize-ssh-key root=/etc/pkicli/you.pub > /etc/systemd/system/pkicli.service
 ```
 
 and give it the credentials in a drop-in of its own:
@@ -219,7 +219,7 @@ needs no capability of the service this way.
 service:
 
 ```
-/opt/pkicli/PKICLI --systemd-socket --any > /etc/systemd/system/pkicli.socket
+/opt/pkicli/cloud.charging.open.PKI --systemd-socket --any > /etc/systemd/system/pkicli.socket
 systemctl daemon-reload
 systemctl enable --now pkicli.socket pkicli.service
 ```

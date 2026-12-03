@@ -28,7 +28,7 @@ After=network-online.target
 [Service]
 Type=notify
 NotifyAccess=main
-ExecStart=/opt/pkicli/PKICLI
+ExecStart=/opt/pkicli/cloud.charging.open.PKI
 
 # A crash is restarted. Exit codes 1 and 2 are not: a configuration or a
 # command line the node refused, or a port somebody else holds - starting
@@ -51,6 +51,10 @@ LogsDirectoryMode=0700
 ConfigurationDirectory=pkicli
 CacheDirectory=pkicli
 Environment=DOTNET_BUNDLE_EXTRACT_BASE_DIR=%C/pkicli
+# A home: the user systemd makes up (DynamicUser=yes) has none, and .NET
+# asks for one in every TLS handshake - without it a node cannot present
+# a TLS server certificate at all.
+Environment=HOME=%S/pkicli
 LimitNOFILE=65536
 
 # Hardening. Not MemoryDenyWriteExecute=yes: the .NET JIT writes the code
