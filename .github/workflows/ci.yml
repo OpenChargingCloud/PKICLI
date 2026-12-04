@@ -172,7 +172,7 @@ jobs:
         run: |
           set -u
           tmp="$(mktemp -d)"
-          dotnet PKICLI/bin/Release/net11.0/PKICLI.dll \
+          dotnet PKICLI/bin/Release/net11.0/cloud.charging.open.PKI.dll \
               --port      18123 \
               --ssh-port  22123 \
               --accounts  "$tmp/accounts" \
@@ -251,7 +251,7 @@ jobs:
       # control: the entry assembly loads, its arguments parse, it exits 0.
       - name: The PKI runs (Windows)
         if: runner.os == 'Windows'
-        run: dotnet PKICLI/bin/Release/net11.0/PKICLI.dll --help
+        run: dotnet PKICLI/bin/Release/net11.0/cloud.charging.open.PKI.dll --help
 
       # The console log answers "did it pass" and almost nothing else. TRX keeps,
       # per test: outcome, duration, error message, stack trace, and the reason
