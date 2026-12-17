@@ -1,6 +1,6 @@
 #!/bin/bash
 #
-# Start the vehicle with whatever was passed here, e.g.
+# Start the PKI with whatever was passed here, e.g.
 #
 #   ./run.sh --any --port 2360
 #

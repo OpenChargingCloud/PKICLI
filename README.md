@@ -58,7 +58,7 @@ account, `root`, and shows its password once, on the console.
 
 **`--any` puts the sign-in on the network** - the password, the API keys and
 the session cookie, and with them the private keys `GET
-/v1/pki/certificates/{id}/key` hands out - in the clear, unless the PKI speaks
+/api/v1/pki/certificates/{id}/key` hands out - in the clear, unless the PKI speaks
 HTTPS itself or a proxy in front of it does and is named as trusted. Either
 is said by switches, `--https`, `--https-cert <file>`, `--https-key <file>`,
 `--redirect-port <number>` and `--trusted-proxy <address>`, or in the `web`
@@ -272,48 +272,66 @@ export rather than the 600,000 a key here is kept with, since Windows and .NET
 themselves open no PKCS#12 file of that many: the password of the file is to
 be a long one.
 
-**The certificates of ISO 15118-2 - Plug & Charge** - are made as its profiles
-have them. A root CA is made as one of them, of the domain `V2G` - the root of
-charging station operators - `MO` or `OEM`; below it the PKI makes certificates
-of ISO 15118 only, and none of them below a CA of X.509 of its own:
+**The certificates of ISO 15118-2 and ISO 15118-20 - Plug & Charge** - are made
+as their profiles have them. A root CA is made as one of them, of the domain
+`V2G` - the root of charging station operators - `MO` or `OEM`, and of edition
+`15118-2` or `15118-20`; below it the PKI makes certificates of that edition
+only, and never mixes X.509, ISO 15118-2 and ISO 15118-20 in one chain:
 
-| Certificate | Profile | Domain | Key usage, critical |
-|---|---|---|---|
-| V2G, MO or OEM root CA | root CA | `V2G`, `MO`, `OEM` | keyCertSign, cRLSign |
-| sub-CA | sub-CA | `V2G` (a CPO's), `MO`, `OEM`, `CPS` | keyCertSign, cRLSign |
-| SECC certificate | server | `CPO` | digitalSignature, keyAgreement |
-| contract certificate | client | `MO` | digitalSignature, nonRepudiation, keyEncipherment, keyAgreement |
-| OEM provisioning certificate | client | `OEM` | digitalSignature, keyAgreement |
-| CPS certificate | client | `CPS` | digitalSignature |
+| Certificate | Profile | Domain | Key usage, critical (ECDSA) | Key usage, critical (Ed448) | EKU (ISO 15118-20 only) |
+|---|---|---|---|---|---|
+| V2G, MO or OEM root CA | root CA | `V2G`, `MO`, `OEM` | keyCertSign, cRLSign | keyCertSign, cRLSign | none |
+| sub-CA | sub-CA | `V2G` (a CPO's), `MO`, `OEM`, `CPS` | keyCertSign, cRLSign | keyCertSign, cRLSign | none |
+| SECC certificate | server | `CPO` | digitalSignature, keyAgreement | digitalSignature | serverAuth |
+| contract certificate | client | `MO` | digitalSignature, nonRepudiation, keyEncipherment, keyAgreement | digitalSignature, nonRepudiation | clientAuth |
+| OEM provisioning certificate | client | `OEM` | digitalSignature, keyAgreement | digitalSignature | clientAuth |
+| CPS certificate | client | `CPS` | digitalSignature | digitalSignature | none |
 
-Every key is ECC P-256 and every signature ECDSA with SHA-256; the domain is
-the DomainComponent, first in the subject - put there where a CSR names none,
-and a CSR of another domain is not signed. A root has at most two sub-CAs below
-it, the first of path length 1 and the second of 0. A certificate carries basic
+In **ISO 15118-2**, every key is ECC P-256 (`secp256r1`), every signature ECDSA
+with SHA-256, no extended key usage is set, and a certificate is 800 bytes at
+most. In **ISO 15118-20**, keys are ECC P-521 (`secp521r1`, ECDSA with SHA-512)
+or pure `Ed448` (OID `1.3.101.113`, signature-only per RFC 8410), TLS 1.3 leaf
+certificates carry `serverAuth` (`CPO`) or `clientAuth` (`MO`, `OEM`), and a
+certificate is 1,600 bytes at most. In both editions the domain is the
+DomainComponent, first in the subject - put there where a CSR names none, and a
+CSR of another domain is not signed. A root has at most two sub-CAs below it,
+the first of path length 1 and the second of 0. A certificate carries basic
 constraints and its key usage, both critical, its key identifiers and - below a
 root, where the PKI was told its address - its CRL and its OCSP responder, but
-not where its CA is found, and nothing else: no extended key usage, no
-alternative names, no signed certificate timestamp. ISO 15118-2 carries a
-certificate in 800 bytes at most, and one that would be larger is not made. A
-sub-CA below a V2G root may be of any domain but `CPO`; below any other CA it is
-of its CA's domain. A SECC certificate stands below a CA of `V2G`, every other
-certificate below one of its own domain.
+not where its CA is found, and no alternative names or embedded signed
+certificate timestamps. A certificate that would exceed its edition's size limit
+is not made. A sub-CA below a V2G root may be of any domain but `CPO`; below any
+other CA it is of its CA's domain. A SECC certificate stands below a CA of `V2G`,
+every other certificate below one of its own domain.
 
 **A charging station enrolls its SECC certificate over EST**, as it does its
 other certificates: below a CA of ISO 15118, EST signs what that CA signs - a
 SECC certificate below a sub-CA of `V2G`, a contract certificate below one of
 `MO` - and says so in its settings where it is not told, as `v2g`; below a CA
 of X.509, nothing of ISO 15118, and the other way round. `csrattrs` asks the
-station for a key of secp256r1 and a signature of ECDSA with SHA-256, as RFC
-7030, section 4.5.2, has it; a CSR for any other key is refused. The subject of
-the CSR is given its DomainComponent where it names none - and refused where it
-names another - and the names it asks for are not taken. A SECC certificate
-renews itself as every certificate does, and `serverkeygen` makes it a key of
-secp256r1, whatever the CSR was signed with. That is where a CSMS sends the CSR
-of a station's `SignCertificateRequest` of OCPP 2.0.1 for its
-`V2GCertificate`, at the label of its CPO sub-CA - as the
+station for the key of the CA's edition - `secp256r1` with ECDSA/SHA-256 for
+ISO 15118-2, `secp521r1` with ECDSA/SHA-512 or `id-Ed448` for ISO 15118-20 - as
+RFC 7030, section 4.5.2, has it; a CSR for a disallowed key is refused. The
+subject of the CSR is given its DomainComponent where it names none - and
+refused where it names another - and the names it asks for are not taken. A SECC
+certificate renews itself as every certificate does, and `serverkeygen` makes a
+key matching the edition (`secp256r1` for 15118-2, or `secp521r1`/`Ed448` for
+15118-20). That is where a CSMS sends the CSR of a station's
+`SignCertificateRequest` of OCPP 2.0.1 for its `V2GCertificate`, at the label of
+its CPO sub-CA - as the
 [CSMS](https://github.com/OpenChargingCloud/CSMS#the-stations-certificates-signed-by-a-pki)
 of OpenChargingCloud does, signed in with an API key of the `registrar` role.
+
+**Registration authorities connect over a WebSocket or over SSH** to have CSRs
+signed and to ask what this PKI knows of its certificates: on port 2364 where
+the `webSocketServer` section of `configuration.json` switches it on
+(`"enabled": true`, off by default), or over the node's SSH server as the
+subsystem `pki@open.charging.cloud`. A registration authority is written down
+twice - as an inbound connection of the type `RegistrationAuthority` that lets
+it in, and as a login that says what it signs in with (a password, TOTP, a TLS
+client certificate of an accepted chain, a key pin, or an SSH key). What it may
+sign is what EST signs, at the label the request names or without one; it may
+revoke only certificates it had signed itself.
 
 
 ### Running it under systemd
@@ -336,7 +354,7 @@ certbot's certificate, socket activation, and updating.
 | | |
 |---|---|
 | **PKI** (`/pki`) | every certificate of the PKI, filtered by a text in its common name and by its profile; the details of one - subject, chain, validity, key, fingerprint, its revocation, and of a CA its CRL and OCSP responder - with its PEM to copy or download, its chain, its CRL, the private key of a server's or client's certificate made here and the certificate with it as PKCS#12, the password of its key, the CRL of a CA signed anew, Revoke and Delete; and the forms: **New root CA**, **New sub-CA**, **New certificate** (server or client, with a key made here) and **Sign a CSR**; and the **Transparency log**: its address for a monitor, its id, its newest tree head and public key, and every entry, the newest first, a deleted certificate among them; **Revocation**: the address the PKI is reached at, the CRL and the responder of each CA, and every certificate revoked; **EST**: what it signs without a label and at each label, whether it asks for a TLS client certificate, and whether it makes keys at `serverkeygen`; and **ACME**: what it signs by default and as each profile, for which names, proven how and for whom, the keys of external account bindings - one made and said once, one taken away - and the accounts, with how many certificates each was signed, one deactivated. A root CA may be made as one of ISO 15118; below a CA of it, the forms make certificates of ISO 15118 - a sub-CA of the domain chosen, a SECC, contract, OEM provisioning or CPS certificate as its CA's domain has it - and ask neither for a key nor for other names, and EST below one says what it signs in place of server or client. The details of a certificate say whether it carries its timestamp, and the transparency log which entries are precertificates |
-| **Configuration** | what the PKI is running, how many certificates of each profile it keeps, and below it the **DNS client**, the **NTS client**, the **SSH server**, the **Trusted certificates** and **Identities** of the node itself |
+| **Configuration** | what the PKI is running, how many certificates of each profile it keeps, and below it the **DNS client**, the **NTS client**, the **SSH server**, the **Trusted certificates**, the **Registration authorities** (with **WebSocket logins**, **Accepted chains** and **Connections**), **Identities** and **Server identities** of the node itself |
 | **Logs** | the log as it happens |
 
 Deleting is hard and final: the files and the key are gone. A CA that signed
@@ -361,6 +379,9 @@ The prompt, `pki:2360>`, has the commands every node has - `help`, `syncNTS`,
 | `pkiSignCRL <CA> [<days>]` | sign the CRL of a CA anew |
 | `pkiEST` | what EST signs without a label and at each label, below which CA and for how long |
 | `pkiACME [accounts \| newKey [<description>]]` | what ACME signs by default and as each profile, for which names and for whom; its accounts; or a new key of an external account binding, said once, with the line certbot registers with |
+| `ras` | the registration authorities of this PKI, what they sign in with, whether they are connected, how many certificates each had signed, and the WebSocket and SSH server they connect to |
+| `raKeys ...` | the SSH keys registration authorities sign in with for the messages of a PKI over SSH |
+| `raPins ...` | the key pins registration authorities are let in by on the WebSocket port of the PKI |
 
 A `<certificate>` is the beginning of its fingerprint, four characters at
 least, as `pki` writes it, or its whole common name; where more than one
@@ -396,29 +417,35 @@ What every node answers is WWCP_Node's. The PKI adds, below `/api/v1/pki`:
 | `GET acme/accounts`, `DELETE acme/accounts/{id}` | the accounts of ACME, and one deactivated for good |
 | `GET acme/eab`, `POST acme/eab`, `DELETE acme/eab/{kid}` | the keys of external account bindings, without their MAC keys; a new one, `{ description }`, answered with its `kid` and `hmacKey` this once; one taken away |
 | `DELETE certificates/{id}?withIssued=true` | delete it, with everything it signed |
-| `POST rootCAs`, `POST subCAs` | `{ subject, keyAlgorithm, validDays, pathLength, keyPassword, v2g }`, a sub-CA with its `issuer` and `issuerKeyPassword` |
-| `POST certificates` | `{ issuer, issuerKeyPassword, profile, subject, keyAlgorithm, validDays, subjectAlternativeNames, keyPassword, v2g }` |
-| `POST csr`, `POST csr/inspect` | `{ issuer, issuerKeyPassword, profile, csr, validDays, subjectAlternativeNames, takeSubjectAlternativeNames, v2g }`, and what a CSR says before that |
+| `POST rootCAs`, `POST subCAs` | `{ subject, keyAlgorithm, validDays, pathLength, keyPassword, v2g, v2gVersion }`, a sub-CA with its `issuer` and `issuerKeyPassword` |
+| `POST certificates` | `{ issuer, issuerKeyPassword, profile, subject, keyAlgorithm, validDays, subjectAlternativeNames, keyPassword, v2g, v2gVersion }` |
+| `POST csr`, `POST csr/inspect` | `{ issuer, issuerKeyPassword, profile, csr, validDays, subjectAlternativeNames, takeSubjectAlternativeNames, v2g, v2gVersion }`, and what a CSR says before that |
 | `GET transparency` | the transparency log: its id, its public key, its size, its newest signed tree head, and what is wrong with it |
 | `GET transparency/entries?start=&end=` | its entries, each with what its certificate is, whether it is a precertificate and whether the PKI still has it |
 | `GET transparency/ct/v1/...` | what RFC 6962, section 4, has a log answer: `get-sth`, `get-sth-consistency`, `get-proof-by-hash`, `get-entries`, `get-roots` and `get-entry-and-proof` |
 
 And EST itself at `/.well-known/est[/<label>]/`: `GET cacerts`, `POST
 simpleenroll`, `POST simplereenroll`, `POST serverkeygen` and `GET csrattrs`;
-and ACME at `/acme/`: `GET directory`, `HEAD`/`GET new-nonce`, `POST
+ACME at `/acme/`: `GET directory`, `HEAD`/`GET new-nonce`, `POST
 new-account`, `acct/{id}`, `acct/{id}/orders`, `key-change`, `new-order`,
 `order/{id}`, `authz/{id}`, `chall/{id}`, `finalize/{id}`, `cert/{id}` and
-`revoke-cert`, and `GET renewal-info/{id}`.
+`revoke-cert`, and `GET renewal-info/{id}`; and for registration authorities,
+`GET /api/v1/configuration/ra-server` beside the node's login, accepted-chain
+and connection routes below `/api/v1/configuration/ra-server` and
+`/api/v1/configuration/connections`.
 
 `v2g` makes a certificate of ISO 15118, of the domain it names - `V2G`, `CPO`,
-`MO`, `OEM` or `CPS` - with ECC P-256 where no key is asked for; a certificate
-of a server or a client takes its profile from it where none is given, `server`
-for `CPO` and `client` for every other. Every certificate says its `v2g`, or
+`MO`, `OEM` or `CPS` - and `v2gVersion` selects the edition (`15118-2` or
+`15118-20`; omitted, it inherits the issuer's edition or infers `15118-20` for
+`ecc-p521` / `ed448` and `15118-2` otherwise). A certificate of a server or a
+client takes its profile from `v2g` where none is given, `server` for `CPO` and
+`client` for every other. Every certificate says its `v2g` and `v2gVersion`, or
 `null`.
 
 A `subject` is `{ commonName, organization, organizationalUnit, country,
 state, locality }`, of which only the common name is needed. Key algorithms are
-`ecc-p256`, `ecc-p384`, `ecc-p521`, `rsa-2048`, `rsa-3072` and `rsa-4096`.
+`ecc-p256`, `ecc-p384`, `ecc-p521`, `ed448`, `rsa-2048`, `rsa-3072` and
+`rsa-4096`.
 `keyPassword` and `issuerKeyPassword` are optional: left out, `null` or empty,
 the new key has no password, and the CA that signs is taken to have none. A
 password is said back by no answer and written to no log.
@@ -449,21 +476,23 @@ refuses a path with `%2F` in it, and a client that writes them so is to POST.
 ### Who may do what
 
 The node's `viewer` may look at everything and `systemadmin` may do
-everything. A PKI adds two resources, `authorities` - making, revoking and
-deleting CAs, signing their CRLs by hand and setting the address the PKI is
-reached at, and what EST signs - and `issuance` - signing certificates for
-servers and clients, also over EST, downloading their keys, also as PKCS#12,
-revoking and deleting them - and two roles: `operator`, who looks at
-everything and asks whether the network works, and `registrar`, who signs
-certificates below the CAs that are there. The `roles` section of
-`configuration.json` may add more, as on every node.
+everything. A PKI adds three resources: `authorities` - making, revoking and
+deleting CAs, signing their CRLs by hand, setting the address the PKI is
+reached at, and what EST and ACME sign (including ACME accounts and EAB keys) -
+`issuance` - signing certificates for servers and clients, also over EST,
+downloading their keys, also as PKCS#12, revoking and deleting them - and
+`registrationAuthorities` - letting registration authorities connect over a
+WebSocket or SSH, managing their logins and accepted chains, and viewing who is
+connected (which neither `operator` nor `registrar` may edit) - and two roles:
+`operator`, who looks at everything and asks whether the network works, and
+`registrar`, who signs certificates below the CAs that are there. The `roles`
+section of `configuration.json` may add more, as on every node.
 
 
 ### What is not here yet
 
 CMC over EST (`fullcmc`), and a key from `serverkeygen` encrypted to a key of
-the station's rather than protected by TLS alone; the certificates of ISO
-15118-20, with their keys of secp521r1 and Ed448.
+the station's rather than protected by TLS alone.
 
 
 ## Your participation
