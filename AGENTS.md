@@ -26,6 +26,7 @@ commits (gitlinks) and proves that they build and pass their tests together.
 | `libs/Norn/`, `libs/Urdr/` | NTS / NTP, RFC 3161 time stamps |
 | `libs/Styx/` | basics |
 | `libs/MetrologicalCBOR.NET/`, `libs/COSE.NET/` | CBOR and SI units, which Styx needs; COSE, which `WWCP_CoreData` needs |
+| `libs/TOTP.NET/` | the time-based one-time passwords, which Hermod needs beside it |
 | `libs/WWCP_Core/` | only `WWCP_CoreData` is part of the solution |
 | `.github/workflows/ci.yml` | every push: build, frontend checks, WWCP_Node and PKI tests on Windows and Debian, one real start |
 | `.github/workflows/nightly.yml` | all tests of all libraries at the pinned gitlinks, then again, informational, with every submodule at its tip |

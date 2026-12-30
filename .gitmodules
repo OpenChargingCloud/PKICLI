@@ -25,3 +25,6 @@
 [submodule "libs/COSE.NET"]
 	path = libs/COSE.NET
 	url = https://github.com/Vanaheimr/COSE.NET.git
+[submodule "libs/TOTP.NET"]
+	path = libs/TOTP.NET
+	url = https://github.com/Vanaheimr/TOTP.NET.git
